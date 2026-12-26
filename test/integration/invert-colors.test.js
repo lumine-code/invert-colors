@@ -195,7 +195,7 @@ describe("invert-colors", () => {
         second.setInverted.mock.resetCalls();
         firstEdge.dispose();
 
-        assert.ok(!(second.setInverted.mock.callCount() > 0));
+        assert.equal(second.setInverted.mock.callCount(), 0);
         assert.equal(mainModule.inversionTargets.has(first), false);
         assert.equal(mainModule.inversionTargets.has(second), true);
         assert.equal(first.listeners.size, 0);
@@ -224,7 +224,7 @@ describe("invert-colors", () => {
         viewer.setInverted.mock.resetCalls();
         firstEdge.dispose();
 
-        assert.ok(!(viewer.setInverted.mock.callCount() > 0));
+        assert.equal(viewer.setInverted.mock.callCount(), 0);
         assert.equal(mainModule.inversionTargets.has(viewer), true);
         assert.equal(viewer.listeners.size, 1);
         secondEdge.dispose();
@@ -248,7 +248,7 @@ describe("invert-colors", () => {
 
       assert.equal(mainModule.inversionTargets.has(viewer), false);
       assert.equal(viewer.listeners.size, 0);
-      assert.ok(!(viewer.setInverted.mock.callCount() > 0));
+      assert.equal(viewer.setInverted.mock.callCount(), 0);
     });
 
     it("ignores a late viewer callback after its edge is disposed", () => {
@@ -266,7 +266,7 @@ describe("invert-colors", () => {
 
       assert.equal(mainModule.inversionTargets.has(viewer), false);
       assert.equal(viewer.listeners.size, 0);
-      assert.ok(!(viewer.setInverted.mock.callCount() > 0));
+      assert.equal(viewer.setInverted.mock.callCount(), 0);
     });
 
     it("releases manual edges on deactivation without touching a new generation", async () => {
@@ -282,7 +282,7 @@ describe("invert-colors", () => {
 
         assert.equal(mainModule.inversionTargets.has(viewer), true);
         assert.equal(viewer.listeners.size, 1);
-        assert.ok(!(viewer.setInverted.mock.callCount() > 0));
+        assert.equal(viewer.setInverted.mock.callCount(), 0);
       } finally {
         newEdge.dispose();
       }
@@ -303,7 +303,7 @@ describe("invert-colors", () => {
         targetType: "future-category",
         observeTargets,
       });
-      assert.ok(!(observeTargets.mock.callCount() > 0));
+      assert.equal(observeTargets.mock.callCount(), 0);
       assert.equal(mainModule.inversionTargets.size, 0);
       assert.doesNotThrow(() => edge.dispose());
     });
@@ -382,7 +382,7 @@ describe("invert-colors", () => {
       try {
         assert.equal(lifetime.dispose.mock.callCount(), 1);
         assert.equal(mainModule.inversionTargets.has(target), false);
-        assert.ok(!(target.setInverted.mock.callCount() > 0));
+        assert.equal(target.setInverted.mock.callCount(), 0);
       } finally {
         edge.dispose();
       }

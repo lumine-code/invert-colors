@@ -136,7 +136,7 @@ describe("invert-colors status actions", () => {
     const before = states();
     const dispatch = t.mock.method(lumine.commands, "dispatch");
     element.dispatchEvent(new MouseEvent("click", { button: 2 }));
-    assert.ok(!(dispatch.mock.callCount() > 0));
+    assert.equal(dispatch.mock.callCount(), 0);
     assert.deepEqual(states(), before);
   });
 
