@@ -115,20 +115,14 @@ describe("invert-colors", () => {
         );
         for (const category of ["workspace", "editor", "image"])
           assert.equal(document.body.classList.contains(`invert-colors-${category}`), false);
-        assert.deepEqual(
-          viewer.setInverted.mock.calls.map((call) => call.arguments),
-          [[false]],
-        );
+        assert.deepEqual(globalThis.callArgs(viewer.setInverted), [[false]]);
 
         dispatch("invert-colors:disable-all");
         assert.deepEqual(
           categories.map((category) => lumine.config.get(`invert-colors.${category}State`)),
           categories.map(() => false),
         );
-        assert.deepEqual(
-          viewer.setInverted.mock.calls.map((call) => call.arguments),
-          [[false]],
-        );
+        assert.deepEqual(globalThis.callArgs(viewer.setInverted), [[false]]);
       } finally {
         edge.dispose();
       }
@@ -234,10 +228,7 @@ describe("invert-colors", () => {
         assert.equal(mainModule.inversionTargets.has(viewer), true);
         assert.equal(viewer.listeners.size, 1);
         secondEdge.dispose();
-        assert.deepEqual(
-          viewer.setInverted.mock.calls.map((call) => call.arguments),
-          [[false]],
-        );
+        assert.deepEqual(globalThis.callArgs(viewer.setInverted), [[false]]);
         assert.equal(mainModule.inversionTargets.has(viewer), false);
         assert.equal(viewer.listeners.size, 0);
       } finally {

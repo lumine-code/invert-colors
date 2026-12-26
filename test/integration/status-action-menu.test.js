@@ -115,10 +115,9 @@ describe("invert-colors status actions", () => {
     for (const category of categories) lumine.config.set(`invert-colors.${category}State`, true);
     const dispatch = t.mock.method(lumine.commands, "dispatch");
     element.click();
-    assert.deepEqual(
-      dispatch.mock.calls.map((call) => call.arguments),
-      [[window.getElement(), "invert-colors:disable-all"]],
-    );
+    assert.deepEqual(globalThis.callArgs(dispatch), [
+      [window.getElement(), "invert-colors:disable-all"],
+    ]);
     assert.deepEqual(
       states(),
       categories.map(() => false),
