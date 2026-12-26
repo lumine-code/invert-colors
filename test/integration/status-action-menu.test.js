@@ -1,21 +1,23 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("invert-colors status actions", () => {
   let main, lease, element, tile, window;
   const categories = ["workspace", "editor", "image", "pdfView"];
   const commands = categories.map((key) => `invert-colors:${key === "pdfView" ? "pdf-view" : key}`);
 
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     window = lumine.workspace.getMainWindow();
-    jasmine.attachToDOM(window.getElement());
+    globalThis.attachToDOM(window.getElement());
     main = (await lumine.packages.activatePackage("invert-colors")).mainModule;
     for (const category of categories) lumine.config.set(`invert-colors.${category}State`, false);
     lumine.config.set("invert-colors.statusIcon", true);
     lease = main.consumeWindowStatusBar(
       {
         addRightTile({ item }) {
-          expect(element).toBeUndefined();
+          assert.equal(element, undefined);
           element = item;
           window.getElement().appendChild(item);
-          tile = { destroy: jasmine.createSpy("destroy").and.callFake(() => item.remove()) };
+          tile = { destroy: t.mock.fn(() => item.remove()) };
           return tile;
         },
       },
@@ -38,122 +40,152 @@ describe("invert-colors status actions", () => {
   }
 
   it("shows four independent segments for every combination of inversion states", () => {
-    expect(element.querySelectorAll("svg").length).toBe(1);
+    assert.equal(element.querySelectorAll("svg").length, 1);
     const segments = [...element.querySelectorAll("path.invert-colors-segment")];
-    expect(segments.map((segment) => segment.dataset.mode)).toEqual(categories);
+    assert.deepEqual(
+      segments.map((segment) => segment.dataset.mode),
+      categories,
+    );
     for (let mask = 0; mask < 16; mask++) {
       const enabled = categories.map((_, index) => Boolean(mask & (1 << index)));
       for (const [index, category] of categories.entries())
         lumine.config.set(`invert-colors.${category}State`, enabled[index]);
-      expect(segments.map((segment) => segment.classList.contains("active")))
-        .withContext(`state combination ${mask}`)
-        .toEqual(enabled);
-      expect(
+      assert.deepEqual(
+        segments.map((segment) => segment.classList.contains("active")),
+        enabled,
+        `state combination ${mask}`,
+      );
+      assert.deepEqual(
         menu()
           .filter((item) => item.type === "checkbox")
           .map((item) => item.checked),
-      )
-        .withContext(`menu state combination ${mask}`)
-        .toEqual(enabled);
-      expect(states()).toEqual(enabled);
-      expect(
+        enabled,
+        `menu state combination ${mask}`,
+      );
+      assert.deepEqual(states(), enabled);
+      assert.deepEqual(
         commands.map((command) =>
           lumine.commands.getCommandState(command, { target: window.getElement() }),
         ),
-      )
-        .withContext(`application menu state combination ${mask}`)
-        .toEqual(enabled.map((checked) => ({ type: "checkbox", checked })));
+        enabled.map((checked) => ({ type: "checkbox", checked })),
+        `application menu state combination ${mask}`,
+      );
     }
   });
 
   it("offers each mode independently followed by the primary Disable All action", () => {
     const items = menu();
-    expect(items.filter((item) => item.command).map((item) => item.command)).toEqual([
-      ...commands,
-      "invert-colors:disable-all",
-    ]);
-    expect(items.slice(0, 4).map((item) => item.type)).toEqual(categories.map(() => "checkbox"));
-    expect(items[4].type).toBe("separator");
-    expect(items[5].command).toBe("invert-colors:disable-all");
+    assert.deepEqual(
+      items.filter((item) => item.command).map((item) => item.command),
+      [...commands, "invert-colors:disable-all"],
+    );
+    assert.deepEqual(
+      items.slice(0, 4).map((item) => item.type),
+      categories.map(() => "checkbox"),
+    );
+    assert.equal(items[4].type, "separator");
+    assert.equal(items[5].command, "invert-colors:disable-all");
     for (const [index, command] of commands.entries()) {
       lumine.commands.dispatch(window.getElement(), command);
-      expect(states()).toEqual(categories.map((_, stateIndex) => stateIndex === index));
-      expect(
+      assert.deepEqual(
+        states(),
+        categories.map((_, stateIndex) => stateIndex === index),
+      );
+      assert.deepEqual(
         menu()
           .filter((item) => item.type === "checkbox")
           .map((item) => item.checked),
-      ).toEqual(categories.map((_, stateIndex) => stateIndex === index));
+        categories.map((_, stateIndex) => stateIndex === index),
+      );
       lumine.commands.dispatch(window.getElement(), command);
-      expect(states()).toEqual(categories.map(() => false));
+      assert.deepEqual(
+        states(),
+        categories.map(() => false),
+      );
     }
     for (const category of categories) lumine.config.set(`invert-colors.${category}State`, true);
     lumine.commands.dispatch(window.getElement(), menu()[5].command);
-    expect(states()).toEqual(categories.map(() => false));
+    assert.deepEqual(
+      states(),
+      categories.map(() => false),
+    );
   });
 
-  it("disables every mode on left click and stays disabled on a repeated click", () => {
+  it("disables every mode on left click and stays disabled on a repeated click", (t) => {
     for (const category of categories) lumine.config.set(`invert-colors.${category}State`, true);
-    const dispatch = spyOn(lumine.commands, "dispatch").and.callThrough();
+    const dispatch = t.mock.method(lumine.commands, "dispatch");
     element.click();
-    expect(dispatch).toHaveBeenCalledOnceWith(window.getElement(), "invert-colors:disable-all");
-    expect(states()).toEqual(categories.map(() => false));
-    expect(element.querySelectorAll(".invert-colors-segment.active").length).toBe(0);
+    assert.deepEqual(
+      dispatch.mock.calls.map((call) => call.arguments),
+      [[window.getElement(), "invert-colors:disable-all"]],
+    );
+    assert.deepEqual(
+      states(),
+      categories.map(() => false),
+    );
+    assert.equal(element.querySelectorAll(".invert-colors-segment.active").length, 0);
     element.click();
-    expect(states()).toEqual(categories.map(() => false));
+    assert.deepEqual(
+      states(),
+      categories.map(() => false),
+    );
   });
 
-  it("leaves the current states unchanged on a right click", () => {
+  it("leaves the current states unchanged on a right click", (t) => {
     lumine.config.set("invert-colors.workspaceState", true);
     lumine.config.set("invert-colors.pdfViewState", true);
     const before = states();
-    const dispatch = spyOn(lumine.commands, "dispatch").and.callThrough();
+    const dispatch = t.mock.method(lumine.commands, "dispatch");
     element.dispatchEvent(new MouseEvent("click", { button: 2 }));
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(states()).toEqual(before);
+    assert.ok(!(dispatch.mock.callCount() > 0));
+    assert.deepEqual(states(), before);
   });
 
   it("exposes a keyboard button that disables inversion with Enter or Space", () => {
-    expect(element.getAttribute("role")).toBe("button");
-    expect(element.tabIndex).toBe(0);
+    assert.equal(element.getAttribute("role"), "button");
+    assert.equal(element.tabIndex, 0);
     for (const key of ["Enter", " "]) {
       lumine.config.set("invert-colors.workspaceState", true);
       lumine.config.set("invert-colors.pdfViewState", true);
       const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
       element.dispatchEvent(event);
-      expect(event.defaultPrevented).toBeTrue();
-      expect(states()).toEqual(categories.map(() => false));
+      assert.equal(event.defaultPrevented, true);
+      assert.deepEqual(
+        states(),
+        categories.map(() => false),
+      );
     }
   });
 
   it("describes the current modes and the disable action in one ordinary tooltip", () => {
     const tooltips = lumine.tooltips.findTooltips(element);
-    expect(tooltips.length).toBe(1);
+    assert.equal(tooltips.length, 1);
     const [tooltip] = tooltips;
-    expect(tooltip.options.keyBindingCommand).toBe("invert-colors:disable-all");
-    expect(tooltip.options.keyBindingExtra).toBeUndefined();
+    assert.equal(tooltip.options.keyBindingCommand, "invert-colors:disable-all");
+    assert.equal(tooltip.options.keyBindingExtra, undefined);
     const initial = tooltip.getTitle();
-    expect(initial).toMatch(/disable/i);
+    assert.match(initial, /disable/i);
     lumine.config.set("invert-colors.imageState", true);
-    expect(tooltip.getTitle()).not.toBe(initial);
-    expect(tooltip.getTitle()).toContain("Images");
-    expect(element.getAttribute("aria-label")).toContain("Images");
+    assert.notEqual(tooltip.getTitle(), initial);
+    assert.ok(tooltip.getTitle().includes("Images"));
+    assert.ok(element.getAttribute("aria-label").includes("Images"));
     for (const category of categories) lumine.config.set(`invert-colors.${category}State`, true);
     for (const label of ["Workspace", "Editors", "Images", "PDF"])
-      expect(tooltip.getTitle()).toContain(label);
+      assert.ok(tooltip.getTitle().includes(label));
   });
 
   it("releases the tile, tooltip, menu and click handler when the service lease ends", () => {
     lumine.config.set("invert-colors.imageState", true);
     lease.dispose();
-    expect(tile.destroy).toHaveBeenCalledTimes(1);
-    expect(element.isConnected).toBe(false);
-    expect(element.onclick).toBeNull();
-    expect(element.onkeydown).toBeNull();
-    expect(lumine.tooltips.findTooltips(element)).toEqual([]);
-    expect(menu()).toEqual([]);
+    assert.equal(tile.destroy.mock.callCount(), 1);
+    assert.equal(element.isConnected, false);
+    assert.equal(element.onclick, null);
+    assert.equal(element.onkeydown, null);
+    assert.deepEqual(lumine.tooltips.findTooltips(element), []);
+    assert.deepEqual(menu(), []);
     element.click();
-    expect(lumine.config.get("invert-colors.imageState")).toBeTrue();
+    assert.equal(lumine.config.get("invert-colors.imageState"), true);
     lease.dispose();
-    expect(tile.destroy).toHaveBeenCalledTimes(1);
+    assert.equal(tile.destroy.mock.callCount(), 1);
   });
 });

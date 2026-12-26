@@ -1,4 +1,6 @@
-const windowService = require("./helpers/window-service");
+const { mock, describe, beforeEach, it, afterEach } = require("node:test");
+const assert = require("node:assert/strict");
+const windowService = require("../../spec/helpers/window-service");
 const { Disposable } = require("lumine");
 
 describe("invert-colors", () => {
@@ -6,7 +8,7 @@ describe("invert-colors", () => {
 
   beforeEach(async () => {
     workspaceElement = lumine.views.getView(lumine.workspace);
-    jasmine.attachToDOM(workspaceElement);
+    globalThis.attachToDOM(workspaceElement);
     mainModule = (await lumine.packages.activatePackage("invert-colors")).mainModule;
   });
 
@@ -18,7 +20,7 @@ describe("invert-colors", () => {
     const listeners = new Set();
     return {
       listeners,
-      setInverted: jasmine.createSpy("setInverted"),
+      setInverted: mock.fn(),
       onDidDestroy(callback) {
         listeners.add(callback);
         return new Disposable(() => listeners.delete(callback));
@@ -40,7 +42,7 @@ describe("invert-colors", () => {
   }
 
   it("marks the body for animated transitions", () => {
-    expect(document.body.classList.contains("invert-colors-transitions")).toBe(true);
+    assert.equal(document.body.classList.contains("invert-colors-transitions"), true);
   });
 
   it("preserves the scale transition on an icon button image alongside the filter", () => {
@@ -53,49 +55,49 @@ describe("invert-colors", () => {
     button.appendChild(icon);
     const image = document.createElement("img");
     image.alt = "";
-    jasmine.attachToDOM(button);
-    jasmine.attachToDOM(image);
+    globalThis.attachToDOM(button);
+    globalThis.attachToDOM(image);
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      expect(getComputedStyle(icon).transitionDuration).toBe("0s");
-      expect(getComputedStyle(image).transitionDuration).toBe("0s");
+      assert.equal(getComputedStyle(icon).transitionDuration, "0s");
+      assert.equal(getComputedStyle(image).transitionDuration, "0s");
     } else {
-      expect(getComputedStyle(icon).transitionProperty).toBe("filter, scale");
-      expect(getComputedStyle(icon).transitionDuration).toBe("0.2s, 0.15s");
-      expect(getComputedStyle(image).transitionProperty).toBe("filter");
+      assert.equal(getComputedStyle(icon).transitionProperty, "filter, scale");
+      assert.equal(getComputedStyle(icon).transitionDuration, "0.2s, 0.15s");
+      assert.equal(getComputedStyle(image).transitionProperty, "filter");
     }
   });
 
   describe("toggle commands", () => {
     it("toggles workspace inversion", () => {
       dispatch("invert-colors:workspace");
-      expect(lumine.config.get("invert-colors.workspaceState")).toBe(true);
-      expect(document.body.classList.contains("invert-colors-workspace")).toBe(true);
+      assert.equal(lumine.config.get("invert-colors.workspaceState"), true);
+      assert.equal(document.body.classList.contains("invert-colors-workspace"), true);
 
       dispatch("invert-colors:workspace");
-      expect(lumine.config.get("invert-colors.workspaceState")).toBe(false);
-      expect(document.body.classList.contains("invert-colors-workspace")).toBe(false);
+      assert.equal(lumine.config.get("invert-colors.workspaceState"), false);
+      assert.equal(document.body.classList.contains("invert-colors-workspace"), false);
     });
 
     it("toggles editor inversion", () => {
       dispatch("invert-colors:editor");
-      expect(document.body.classList.contains("invert-colors-editor")).toBe(true);
+      assert.equal(document.body.classList.contains("invert-colors-editor"), true);
 
       dispatch("invert-colors:editor");
-      expect(document.body.classList.contains("invert-colors-editor")).toBe(false);
+      assert.equal(document.body.classList.contains("invert-colors-editor"), false);
     });
 
     it("toggles image inversion", () => {
       dispatch("invert-colors:image");
-      expect(document.body.classList.contains("invert-colors-image")).toBe(true);
+      assert.equal(document.body.classList.contains("invert-colors-image"), true);
 
       dispatch("invert-colors:image");
-      expect(document.body.classList.contains("invert-colors-image")).toBe(false);
+      assert.equal(document.body.classList.contains("invert-colors-image"), false);
     });
 
     it("applies state changes made directly through the config", () => {
       lumine.config.set("invert-colors.workspaceState", true);
-      expect(document.body.classList.contains("invert-colors-workspace")).toBe(true);
+      assert.equal(document.body.classList.contains("invert-colors-workspace"), true);
     });
 
     it("disables every inversion mode without enabling modes that are already off", () => {
@@ -105,20 +107,28 @@ describe("invert-colors", () => {
       try {
         for (const category of categories)
           lumine.config.set(`invert-colors.${category}State`, true);
-        viewer.setInverted.calls.reset();
+        viewer.setInverted.mock.resetCalls();
         dispatch("invert-colors:disable-all");
-        expect(
+        assert.deepEqual(
           categories.map((category) => lumine.config.get(`invert-colors.${category}State`)),
-        ).toEqual(categories.map(() => false));
+          categories.map(() => false),
+        );
         for (const category of ["workspace", "editor", "image"])
-          expect(document.body.classList.contains(`invert-colors-${category}`)).toBeFalse();
-        expect(viewer.setInverted).toHaveBeenCalledOnceWith(false);
+          assert.equal(document.body.classList.contains(`invert-colors-${category}`), false);
+        assert.deepEqual(
+          viewer.setInverted.mock.calls.map((call) => call.arguments),
+          [[false]],
+        );
 
         dispatch("invert-colors:disable-all");
-        expect(
+        assert.deepEqual(
           categories.map((category) => lumine.config.get(`invert-colors.${category}State`)),
-        ).toEqual(categories.map(() => false));
-        expect(viewer.setInverted).toHaveBeenCalledOnceWith(false);
+          categories.map(() => false),
+        );
+        assert.deepEqual(
+          viewer.setInverted.mock.calls.map((call) => call.arguments),
+          [[false]],
+        );
       } finally {
         edge.dispose();
       }
@@ -141,22 +151,42 @@ describe("invert-colors", () => {
 
     it("applies the inversion state to observed viewers", () => {
       lumine.config.set("invert-colors.pdfViewState", true);
-      expect(viewer.setInverted).toHaveBeenCalledWith(true);
+      assert.equal(
+        viewer.setInverted.mock.calls.some(
+          ({ arguments: args }) => args.length === 1 && args[0] === true,
+        ),
+        true,
+      );
 
       lumine.config.set("invert-colors.pdfViewState", false);
-      expect(viewer.setInverted).toHaveBeenCalledWith(false);
+      assert.equal(
+        viewer.setInverted.mock.calls.some(
+          ({ arguments: args }) => args.length === 1 && args[0] === false,
+        ),
+        true,
+      );
     });
 
     it("applies inversion when toggled by command", () => {
       dispatch("invert-colors:pdf-view");
-      expect(viewer.setInverted).toHaveBeenCalledWith(true);
+      assert.equal(
+        viewer.setInverted.mock.calls.some(
+          ({ arguments: args }) => args.length === 1 && args[0] === true,
+        ),
+        true,
+      );
     });
 
     it("restores viewers when the service is disposed", () => {
       lumine.config.set("invert-colors.pdfViewState", true);
-      viewer.setInverted.calls.reset();
+      viewer.setInverted.mock.resetCalls();
       disposable.dispose();
-      expect(viewer.setInverted).toHaveBeenCalledWith(false);
+      assert.equal(
+        viewer.setInverted.mock.calls.some(
+          ({ arguments: args }) => args.length === 1 && args[0] === false,
+        ),
+        true,
+      );
     });
   });
 
@@ -168,16 +198,21 @@ describe("invert-colors", () => {
       const secondEdge = mainModule.consumeInversionProvider(targetService(second));
       try {
         lumine.config.set("invert-colors.pdfViewState", true);
-        second.setInverted.calls.reset();
+        second.setInverted.mock.resetCalls();
         firstEdge.dispose();
 
-        expect(second.setInverted).not.toHaveBeenCalled();
-        expect(mainModule.inversionTargets.has(first)).toBe(false);
-        expect(mainModule.inversionTargets.has(second)).toBe(true);
-        expect(first.listeners.size).toBe(0);
+        assert.ok(!(second.setInverted.mock.callCount() > 0));
+        assert.equal(mainModule.inversionTargets.has(first), false);
+        assert.equal(mainModule.inversionTargets.has(second), true);
+        assert.equal(first.listeners.size, 0);
         lumine.config.set("invert-colors.pdfViewState", false);
         lumine.config.set("invert-colors.pdfViewState", true);
-        expect(second.setInverted).toHaveBeenCalledWith(true);
+        assert.equal(
+          second.setInverted.mock.calls.some(
+            ({ arguments: args }) => args.length === 1 && args[0] === true,
+          ),
+          true,
+        );
       } finally {
         firstEdge.dispose();
         secondEdge.dispose();
@@ -191,17 +226,20 @@ describe("invert-colors", () => {
       const secondEdge = mainModule.consumeInversionProvider(service);
       try {
         lumine.config.set("invert-colors.pdfViewState", true);
-        expect(viewer.listeners.size).toBe(1);
-        viewer.setInverted.calls.reset();
+        assert.equal(viewer.listeners.size, 1);
+        viewer.setInverted.mock.resetCalls();
         firstEdge.dispose();
 
-        expect(viewer.setInverted).not.toHaveBeenCalled();
-        expect(mainModule.inversionTargets.has(viewer)).toBe(true);
-        expect(viewer.listeners.size).toBe(1);
+        assert.ok(!(viewer.setInverted.mock.callCount() > 0));
+        assert.equal(mainModule.inversionTargets.has(viewer), true);
+        assert.equal(viewer.listeners.size, 1);
         secondEdge.dispose();
-        expect(viewer.setInverted).toHaveBeenCalledOnceWith(false);
-        expect(mainModule.inversionTargets.has(viewer)).toBe(false);
-        expect(viewer.listeners.size).toBe(0);
+        assert.deepEqual(
+          viewer.setInverted.mock.calls.map((call) => call.arguments),
+          [[false]],
+        );
+        assert.equal(mainModule.inversionTargets.has(viewer), false);
+        assert.equal(viewer.listeners.size, 0);
       } finally {
         firstEdge.dispose();
         secondEdge.dispose();
@@ -213,13 +251,13 @@ describe("invert-colors", () => {
       const firstEdge = mainModule.consumeInversionProvider(targetService(viewer));
       const secondEdge = mainModule.consumeInversionProvider(targetService(viewer));
       viewer.dispose();
-      viewer.setInverted.calls.reset();
+      viewer.setInverted.mock.resetCalls();
       firstEdge.dispose();
       secondEdge.dispose();
 
-      expect(mainModule.inversionTargets.has(viewer)).toBe(false);
-      expect(viewer.listeners.size).toBe(0);
-      expect(viewer.setInverted).not.toHaveBeenCalled();
+      assert.equal(mainModule.inversionTargets.has(viewer), false);
+      assert.equal(viewer.listeners.size, 0);
+      assert.ok(!(viewer.setInverted.mock.callCount() > 0));
     });
 
     it("ignores a late viewer callback after its edge is disposed", () => {
@@ -235,25 +273,25 @@ describe("invert-colors", () => {
       edge.dispose();
       publish(viewer);
 
-      expect(mainModule.inversionTargets.has(viewer)).toBe(false);
-      expect(viewer.listeners.size).toBe(0);
-      expect(viewer.setInverted).not.toHaveBeenCalled();
+      assert.equal(mainModule.inversionTargets.has(viewer), false);
+      assert.equal(viewer.listeners.size, 0);
+      assert.ok(!(viewer.setInverted.mock.callCount() > 0));
     });
 
     it("releases manual edges on deactivation without touching a new generation", async () => {
       const viewer = trackedTarget();
       const oldEdge = mainModule.consumeInversionProvider(targetService(viewer));
       await lumine.packages.deactivatePackage("invert-colors");
-      expect(viewer.listeners.size).toBe(0);
+      assert.equal(viewer.listeners.size, 0);
       mainModule = (await lumine.packages.activatePackage("invert-colors")).mainModule;
       const newEdge = mainModule.consumeInversionProvider(targetService(viewer));
       try {
-        viewer.setInverted.calls.reset();
+        viewer.setInverted.mock.resetCalls();
         oldEdge.dispose();
 
-        expect(mainModule.inversionTargets.has(viewer)).toBe(true);
-        expect(viewer.listeners.size).toBe(1);
-        expect(viewer.setInverted).not.toHaveBeenCalled();
+        assert.equal(mainModule.inversionTargets.has(viewer), true);
+        assert.equal(viewer.listeners.size, 1);
+        assert.ok(!(viewer.setInverted.mock.callCount() > 0));
       } finally {
         newEdge.dispose();
       }
@@ -262,45 +300,43 @@ describe("invert-colors", () => {
 
   describe("generic inversion provider contract", () => {
     it("requires the provider contract and exposes no viewer-specific consumer", () => {
-      expect(() => mainModule.consumeInversionProvider(null)).toThrowError(TypeError);
-      expect(() => mainModule.consumeInversionProvider({ observeTargets() {} })).toThrowError(
-        TypeError,
-      );
-      expect(() => mainModule.consumeInversionProvider({ targetType: "pdf" })).toThrowError(
-        TypeError,
-      );
-      expect(mainModule.consumePdfView).toBeUndefined();
+      assert.throws(() => mainModule.consumeInversionProvider(null), TypeError);
+      assert.throws(() => mainModule.consumeInversionProvider({ observeTargets() {} }), TypeError);
+      assert.throws(() => mainModule.consumeInversionProvider({ targetType: "pdf" }), TypeError);
+      assert.equal(mainModule.consumePdfView, undefined);
     });
 
-    it("ignores unsupported target categories without registering an observer", () => {
-      const observeTargets = jasmine.createSpy("observeTargets");
+    it("ignores unsupported target categories without registering an observer", (t) => {
+      const observeTargets = t.mock.fn();
       const edge = mainModule.consumeInversionProvider({
         targetType: "future-category",
         observeTargets,
       });
-      expect(observeTargets).not.toHaveBeenCalled();
-      expect(mainModule.inversionTargets.size).toBe(0);
-      expect(() => edge.dispose()).not.toThrow();
+      assert.ok(!(observeTargets.mock.callCount() > 0));
+      assert.equal(mainModule.inversionTargets.size, 0);
+      assert.doesNotThrow(() => edge.dispose());
     });
 
     it("rejects a missing observation disposable and releases its entered targets", () => {
       const target = trackedTarget();
       lumine.config.set("invert-colors.pdfViewState", true);
-      expect(() =>
-        mainModule.consumeInversionProvider({
-          targetType: "pdf",
-          observeTargets(callback) {
-            callback(target);
-          },
-        }),
-      ).toThrowError(TypeError);
-      expect(mainModule.inversionTargets.has(target)).toBe(false);
-      expect(target.listeners.size).toBe(0);
-      expect(target.setInverted.calls.mostRecent().args).toEqual([false]);
+      assert.throws(
+        () =>
+          mainModule.consumeInversionProvider({
+            targetType: "pdf",
+            observeTargets(callback) {
+              callback(target);
+            },
+          }),
+        TypeError,
+      );
+      assert.equal(mainModule.inversionTargets.has(target), false);
+      assert.equal(target.listeners.size, 0);
+      assert.deepEqual(target.setInverted.mock.calls.at(-1).arguments, [false]);
     });
 
-    it("ignores malformed targets emitted by an opener without propagating errors", () => {
-      const warning = spyOn(console, "warn");
+    it("ignores malformed targets emitted by an opener without propagating errors", (t) => {
+      const warning = t.mock.method(console, "warn", () => {});
       let publish;
       const edge = mainModule.consumeInversionProvider({
         targetType: "pdf",
@@ -310,40 +346,42 @@ describe("invert-colors", () => {
         },
       });
       try {
-        expect(() => publish({})).not.toThrow();
-        expect(() => publish({ setInverted() {} })).not.toThrow();
-        expect(() => publish({ setInverted() {}, onDidDestroy() {} })).not.toThrow();
-        expect(mainModule.inversionTargets.size).toBe(0);
-        expect(warning).toHaveBeenCalledTimes(1);
+        assert.doesNotThrow(() => publish({}));
+        assert.doesNotThrow(() => publish({ setInverted() {} }));
+        assert.doesNotThrow(() => publish({ setInverted() {}, onDidDestroy() {} }));
+        assert.equal(mainModule.inversionTargets.size, 0);
+        assert.equal(warning.mock.callCount(), 1);
         const valid = trackedTarget();
         publish(valid);
-        expect(mainModule.inversionTargets.has(valid)).toBe(true);
+        assert.equal(mainModule.inversionTargets.has(valid), true);
       } finally {
         edge.dispose();
       }
     });
 
-    it("contains a failing target setter during publication", () => {
-      spyOn(console, "warn");
+    it("contains a failing target setter during publication", (t) => {
+      t.mock.method(console, "warn", () => {});
       const target = trackedTarget();
-      target.setInverted.and.throwError("Renderer failed");
+      target.setInverted.mock.mockImplementation(() => {
+        throw new Error("Renderer failed");
+      });
       let edge;
-      expect(() => {
+      assert.doesNotThrow(() => {
         edge = mainModule.consumeInversionProvider(targetService(target));
-      }).not.toThrow();
+      });
       try {
-        expect(mainModule.inversionTargets.has(target)).toBe(false);
-        expect(target.listeners.size).toBe(0);
+        assert.equal(mainModule.inversionTargets.has(target), false);
+        assert.equal(target.listeners.size, 0);
       } finally {
         edge?.dispose();
       }
     });
 
-    it("disposes a lifetime listener returned after the target synchronously destroys itself", () => {
+    it("disposes a lifetime listener returned after the target synchronously destroys itself", (t) => {
       const lifetime = new Disposable();
-      spyOn(lifetime, "dispose").and.callThrough();
+      t.mock.method(lifetime, "dispose");
       const target = {
-        setInverted: jasmine.createSpy("setInverted"),
+        setInverted: t.mock.fn(),
         onDidDestroy(callback) {
           callback();
           return lifetime;
@@ -351,9 +389,9 @@ describe("invert-colors", () => {
       };
       const edge = mainModule.consumeInversionProvider(targetService(target));
       try {
-        expect(lifetime.dispose).toHaveBeenCalledTimes(1);
-        expect(mainModule.inversionTargets.has(target)).toBe(false);
-        expect(target.setInverted).not.toHaveBeenCalled();
+        assert.equal(lifetime.dispose.mock.callCount(), 1);
+        assert.equal(mainModule.inversionTargets.has(target), false);
+        assert.ok(!(target.setInverted.mock.callCount() > 0));
       } finally {
         edge.dispose();
       }
@@ -398,29 +436,29 @@ describe("invert-colors", () => {
       const second = statusBar();
       const oldEdge = connect(first);
       connect(second);
-      expect(second.container.querySelector(".invert-colors-status")).not.toBeNull();
+      assert.notEqual(second.container.querySelector(".invert-colors-status"), null);
       oldEdge.dispose();
 
-      expect(first.container.querySelector(".invert-colors-status")).toBeNull();
+      assert.equal(first.container.querySelector(".invert-colors-status"), null);
       const tile = second.container.querySelector(".invert-colors-status");
-      expect(tile).not.toBeNull();
+      assert.notEqual(tile, null);
       lumine.config.set("invert-colors.imageState", true);
-      expect(tile.querySelector('[data-mode="image"]').classList.contains("active")).toBe(true);
+      assert.equal(tile.querySelector('[data-mode="image"]').classList.contains("active"), true);
       lumine.config.set("invert-colors.statusIcon", false);
-      expect(second.container.querySelector(".invert-colors-status")).toBeNull();
+      assert.equal(second.container.querySelector(".invert-colors-status"), null);
       lumine.config.set("invert-colors.statusIcon", true);
-      expect(second.container.querySelectorAll(".invert-colors-status").length).toBe(1);
+      assert.equal(second.container.querySelectorAll(".invert-colors-status").length, 1);
     });
 
     it("shares the same provider's tile until the final edge is removed", () => {
       const service = statusBar();
       const firstEdge = connect(service);
       const secondEdge = connect(service);
-      expect(service.container.querySelectorAll(".invert-colors-status").length).toBe(1);
+      assert.equal(service.container.querySelectorAll(".invert-colors-status").length, 1);
       firstEdge.dispose();
-      expect(service.container.querySelectorAll(".invert-colors-status").length).toBe(1);
+      assert.equal(service.container.querySelectorAll(".invert-colors-status").length, 1);
       secondEdge.dispose();
-      expect(service.container.querySelector(".invert-colors-status")).toBeNull();
+      assert.equal(service.container.querySelector(".invert-colors-status"), null);
     });
 
     it("retires a tile returned after its setting was disabled reentrantly", () => {
@@ -436,9 +474,9 @@ describe("invert-colors", () => {
         return tile;
       };
       connect(service);
-      expect(service.container.querySelector(".invert-colors-status")).toBeNull();
+      assert.equal(service.container.querySelector(".invert-colors-status"), null);
       lumine.config.set("invert-colors.statusIcon", true);
-      expect(service.container.querySelectorAll(".invert-colors-status").length).toBe(1);
+      assert.equal(service.container.querySelectorAll(".invert-colors-status").length, 1);
     });
   });
 
@@ -448,12 +486,12 @@ describe("invert-colors", () => {
     });
 
     it("shows a tile when the status icon setting is enabled", () => {
-      expect(workspaceElement.querySelector(".invert-colors-status")).toBeNull();
+      assert.equal(workspaceElement.querySelector(".invert-colors-status"), null);
       lumine.config.set("invert-colors.statusIcon", true);
-      expect(workspaceElement.querySelectorAll(".invert-colors-status").length).toBe(1);
+      assert.equal(workspaceElement.querySelectorAll(".invert-colors-status").length, 1);
 
       lumine.config.set("invert-colors.statusIcon", false);
-      expect(workspaceElement.querySelector(".invert-colors-status")).toBeNull();
+      assert.equal(workspaceElement.querySelector(".invert-colors-status"), null);
     });
 
     it("preserves all states while hidden and restores their current indicators when shown", () => {
@@ -462,31 +500,34 @@ describe("invert-colors", () => {
       lumine.config.set("invert-colors.pdfViewState", true);
       lumine.config.set("invert-colors.statusIcon", true);
       const initial = workspaceElement.querySelector(".invert-colors-status");
-      expect(
+      assert.deepEqual(
         [...initial.querySelectorAll(".invert-colors-segment.active")].map(
           (item) => item.dataset.mode,
         ),
-      ).toEqual(["workspace", "pdfView"]);
+        ["workspace", "pdfView"],
+      );
 
       lumine.config.set("invert-colors.statusIcon", false);
-      expect(initial.isConnected).toBeFalse();
-      expect(lumine.tooltips.findTooltips(initial)).toEqual([]);
-      expect(lumine.contextMenu.templateForElement(initial)).toEqual([]);
-      expect(
+      assert.equal(initial.isConnected, false);
+      assert.deepEqual(lumine.tooltips.findTooltips(initial), []);
+      assert.deepEqual(lumine.contextMenu.templateForElement(initial), []);
+      assert.deepEqual(
         categories.map((category) => lumine.config.get(`invert-colors.${category}State`)),
-      ).toEqual([true, false, false, true]);
+        [true, false, false, true],
+      );
       lumine.config.set("invert-colors.workspaceState", false);
       lumine.config.set("invert-colors.imageState", true);
-      expect(document.body.classList.contains("invert-colors-image")).toBeTrue();
+      assert.equal(document.body.classList.contains("invert-colors-image"), true);
       lumine.config.set("invert-colors.statusIcon", true);
       const restored = workspaceElement.querySelector(".invert-colors-status");
-      expect(restored).not.toBe(initial);
-      expect(workspaceElement.querySelectorAll(".invert-colors-status").length).toBe(1);
-      expect(
+      assert.notEqual(restored, initial);
+      assert.equal(workspaceElement.querySelectorAll(".invert-colors-status").length, 1);
+      assert.deepEqual(
         [...restored.querySelectorAll(".invert-colors-segment.active")].map(
           (item) => item.dataset.mode,
         ),
-      ).toEqual(["image", "pdfView"]);
+        ["image", "pdfView"],
+      );
     });
 
     it("releases the tile's resources on deactivation and recreates them for the current generation", async () => {
@@ -494,20 +535,23 @@ describe("invert-colors", () => {
       lumine.config.set("invert-colors.editorState", true);
       const retired = workspaceElement.querySelector(".invert-colors-status");
       await lumine.packages.deactivatePackage("invert-colors");
-      expect(retired.isConnected).toBeFalse();
-      expect(retired.onclick).toBeNull();
-      expect(lumine.tooltips.findTooltips(retired)).toEqual([]);
-      expect(lumine.contextMenu.templateForElement(retired)).toEqual([]);
+      assert.equal(retired.isConnected, false);
+      assert.equal(retired.onclick, null);
+      assert.deepEqual(lumine.tooltips.findTooltips(retired), []);
+      assert.deepEqual(lumine.contextMenu.templateForElement(retired), []);
 
       mainModule = (await lumine.packages.activatePackage("invert-colors")).mainModule;
       const current = workspaceElement.querySelector(".invert-colors-status");
-      expect(current).not.toBe(retired);
-      expect(workspaceElement.querySelectorAll(".invert-colors-status").length).toBe(1);
-      expect(current.querySelector('[data-mode="editor"]').classList.contains("active")).toBeTrue();
+      assert.notEqual(current, retired);
+      assert.equal(workspaceElement.querySelectorAll(".invert-colors-status").length, 1);
+      assert.equal(
+        current.querySelector('[data-mode="editor"]').classList.contains("active"),
+        true,
+      );
       retired.click();
-      expect(lumine.config.get("invert-colors.editorState")).toBeTrue();
+      assert.equal(lumine.config.get("invert-colors.editorState"), true);
       current.click();
-      expect(lumine.config.get("invert-colors.editorState")).toBeFalse();
+      assert.equal(lumine.config.get("invert-colors.editorState"), false);
     });
   });
 });

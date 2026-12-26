@@ -1,9 +1,11 @@
-const windowService = require("./helpers/window-service");
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const windowService = require("../../spec/helpers/window-service");
 const { Disposable, Emitter } = require("lumine");
 describe("Invert Colors retirement ownership audit", () => {
   let main, bar, leases, emitters, editor;
   beforeEach(async () => {
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     leases = [];
     emitters = [];
     editor = await lumine.workspace.open();
@@ -54,10 +56,10 @@ describe("Invert Colors retirement ownership audit", () => {
     leases.push(main.consumeStatusBar(windowService(older)));
     armed = true;
     main.deactivate();
-    expect(main.statusBars?.get(newer)).toBe(replacement);
-    expect(bar.element.contains(replacement.element)).toBe(true);
-    expect(document.body.classList.contains("invert-colors-workspace")).toBe(true);
-    expect(document.body.classList.contains("invert-colors-transitions")).toBe(true);
+    assert.equal(main.statusBars?.get(newer), replacement);
+    assert.equal(bar.element.contains(replacement.element), true);
+    assert.equal(document.body.classList.contains("invert-colors-workspace"), true);
+    assert.equal(document.body.classList.contains("invert-colors-transitions"), true);
   });
   it("does not reapply body inversion from a copied real Config callback after retirement", () => {
     main.deactivate();
@@ -73,22 +75,22 @@ describe("Invert Colors retirement ownership audit", () => {
     main.activate();
     armed = true;
     lumine.config.set("invert-colors.workspaceState", true);
-    expect(lumine.config.get("invert-colors.workspaceState")).toBe(true);
-    expect(document.body.classList.contains("invert-colors-workspace")).toBe(false);
+    assert.equal(lumine.config.get("invert-colors.workspaceState"), true);
+    assert.equal(document.body.classList.contains("invert-colors-workspace"), false);
   });
-  it("releases a real viewer observer returned after its opaque service factory retires", () => {
+  it("releases a real viewer observer returned after its opaque service factory retires", (t) => {
     const events = emitter();
     let subscription;
     provide({
       targetType: "pdf",
       observeTargets(callback) {
         subscription = events.on("viewer", callback);
-        spyOn(subscription, "dispose").and.callThrough();
+        t.mock.method(subscription, "dispose");
         main.deactivate();
         return subscription;
       },
     });
-    expect(subscription.dispose).toHaveBeenCalledTimes(1);
+    assert.equal(subscription.dispose.mock.callCount(), 1);
   });
   it("keeps the entered inversion of a reowned controlled viewer facade during old listener cleanup", () => {
     lumine.config.set("invert-colors.pdfViewState", true);
@@ -128,17 +130,17 @@ describe("Invert Colors retirement ownership audit", () => {
     });
     armed = true;
     main.deactivate();
-    expect(main.inversionTargets?.has(viewer)).toBe(true);
-    expect(element.dataset.inverted).toBe("true");
+    assert.equal(main.inversionTargets?.has(viewer), true);
+    assert.equal(element.dataset.inverted, "true");
   });
-  it("releases a real viewer lifetime listener returned after observing it retires the owner", () => {
+  it("releases a real viewer lifetime listener returned after observing it retires the owner", (t) => {
     const events = emitter();
     let subscription;
     const viewer = {
       setInverted() {},
       onDidDestroy(callback) {
         subscription = events.on("dispose", callback);
-        spyOn(subscription, "dispose").and.callThrough();
+        t.mock.method(subscription, "dispose");
         main.deactivate();
         return subscription;
       },
@@ -150,6 +152,6 @@ describe("Invert Colors retirement ownership audit", () => {
         return new Disposable();
       },
     });
-    expect(subscription.dispose).toHaveBeenCalledTimes(1);
+    assert.equal(subscription.dispose.mock.callCount(), 1);
   });
 });
