@@ -42,7 +42,7 @@ describe("invert-colors status actions", () => {
   it("shows four independent segments for every combination of inversion states", () => {
     assert.equal(element.querySelectorAll("svg").length, 1);
     const mark = element.querySelector('svg[aria-hidden="true"] .invert-colors-contrast');
-    assert.equal(mark.getAttribute("d"), lumine.icons.getData("contrast").d);
+    assert.equal(mark.getAttribute("d"), lumine.icons.getData("contrast", { set: "svg" }).d);
     const segments = [...element.querySelectorAll("path.invert-colors-segment")];
     assert.deepEqual(
       segments.map((segment) => segment.dataset.mode),
