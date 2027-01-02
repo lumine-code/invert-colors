@@ -41,6 +41,8 @@ describe("invert-colors status actions", () => {
 
   it("shows four independent segments for every combination of inversion states", () => {
     assert.equal(element.querySelectorAll("svg").length, 1);
+    const mark = element.querySelector('svg[aria-hidden="true"] .invert-colors-contrast');
+    assert.equal(mark.getAttribute("d"), lumine.icons.getSvgData("contrast").d);
     const segments = [...element.querySelectorAll("path.invert-colors-segment")];
     assert.deepEqual(
       segments.map((segment) => segment.dataset.mode),
@@ -63,6 +65,7 @@ describe("invert-colors status actions", () => {
         `menu state combination ${mask}`,
       );
       assert.deepEqual(states(), enabled);
+      assert.ok(mark.isConnected, "Mode updates retain the central contrast symbol");
       assert.deepEqual(
         commands.map((command) =>
           lumine.commands.getCommandState(command, { target: window.getElement() }),

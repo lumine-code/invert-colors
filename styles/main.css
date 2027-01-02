@@ -66,21 +66,16 @@
     transform: scale(calc(16 / 14));
   }
 
-  & .invert-colors-contrast-half {
-    fill: var(--text-color);
-  }
-
-  & .invert-colors-contrast-outline {
+  & .invert-colors-contrast {
     fill: none;
     stroke: var(--text-color);
-    stroke-width: 1;
+    /* A one-pixel stroke at the center mark's half scale. */
+    stroke-width: 2;
   }
 
   & .invert-colors-segment {
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.25;
-    stroke-linecap: round;
     color: var(--text-color-subtle);
   }
 
